@@ -1,0 +1,6 @@
+---
+deployment:
+  tasks:
+    - /bin/mkdir -p data/uploads tmp
+    - /bin/bash -c 'if [ -f scripts/sync-cpanel-htaccess.sh ]; then /bin/bash scripts/sync-cpanel-htaccess.sh .htaccess; fi'
+    - /bin/touch tmp/restart.txt
