@@ -9,16 +9,18 @@ mkdir -p data/uploads tmp
 if [ -f data/store.json ]; then
   cp -f data/store.json "data/store.pre-update.json" || true
 fi
+if [ -f data/printflow.sqlite ]; then
+  cp -f data/printflow.sqlite "data/printflow.pre-update.sqlite" || true
+fi
 
-# Discard accidental local modifications on tracked build files (e.g. index.html / CRLF diffs)
+# Discard accidental local modifications on tracked build files (e.g. CRLF diffs)
 # Untracked/gitignored runtime files (data/, .env, node_modules/) remain completely untouched.
 git fetch origin "$BRANCH"
 git reset --hard "origin/$BRANCH"
 
-if [ -f scripts/sync-cpanel-htaccess.sh ]; then
-  bash scripts/sync-cpanel-htaccess.sh .htaccess
-fi
+mkdir -p data/uploads tmp
+chmod 755 api data data/uploads || true
 
-# Restart cPanel Phusion Passenger gracefully without running npm run build
+# Signal restart if Passenger is also used; PHP Shared Hosting picks up changes immediately
 touch tmp/restart.txt
-echo "Updated from origin/$BRANCH and signaled Passenger restart (no rebuild needed)."
+echo "Updated from origin/$BRANCH (PHP API + dist/ ready, data/ preserved, zero rebuild needed)."

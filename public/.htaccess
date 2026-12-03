@@ -1,4 +1,3 @@
-DirectoryIndex index.html index.php
 Options -Indexes
 
 <IfModule mod_mime.c>
@@ -7,33 +6,6 @@ Options -Indexes
   AddType application/manifest+json .webmanifest
   AddType image/svg+xml .svg
   AddType application/json .json
-</IfModule>
-
-<IfModule mod_rewrite.c>
-  RewriteEngine On
-
-  # Preserve Authorization Bearer header on cPanel Apache CGI / PHP-FPM
-  RewriteCond %{HTTP:Authorization} .
-  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-
-  # Block direct web access to sensitive internal directories and files
-  RewriteRule ^(config|storage|data|dist-server|node_modules|windows-client|android-client|src)/ - [F,L]
-  RewriteRule ^(\.env|\.npmrc|store\.json|composer\.json|package\.json|package-lock\.json|bun\.lock|app\.cjs|server\.ts|tsconfig\.json|vite\.config\.ts) - [F,L]
-
-  # Support /admin and /admin/ trailing-slash asset resolution
-  RewriteRule ^admin/(assets/.*|src/assets/.*|manifest\.webmanifest|sw\.js|registerSW\.js|workbox-[^/]+\.js|[^/]+\.(?:png|svg|ico|webp|jpg))$ $1 [L]
-  RewriteRule ^admin/?$ index.html [L]
-
-  # Serve existing static files & directories directly
-  RewriteCond %{REQUEST_FILENAME} -f [OR]
-  RewriteCond %{REQUEST_FILENAME} -d
-  RewriteRule ^ - [L]
-
-  # Never return index.html for missing JS/CSS/asset files
-  RewriteRule \.(js|mjs|css|map|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|webmanifest)$ - [R=404,L]
-
-  # SPA fallback for React frontend
-  RewriteRule ^ index.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>

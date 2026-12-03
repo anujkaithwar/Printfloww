@@ -3482,19 +3482,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
           </div>
 
-          {/* cPanel Node.js Hosting Package Card */}
+          {/* cPanel Shared PHP & GitHub Zero-Rebuild Package Card */}
           <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
                 <h2 className="text-base font-semibold text-slate-900">
                   {lang === 'hi'
-                    ? 'cPanel Node.js होस्टिंग पैकेज (NPM Files Included)'
-                    : 'cPanel Node.js Hosting Package (NPM Files Included)'}
+                    ? 'cPanel होस्टिंग पैकेज (Auto-Ready PHP + dist/ — बिना install.php)'
+                    : 'cPanel Hosting Package (Auto-Ready PHP API + dist/ — Zero install.php)'}
                 </h2>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   {lang === 'hi'
-                    ? 'cPanel Setup Node.js App पर चलाने के लिए पूरा NPM + Pre-Built प्रोडक्शन पैकेज डाउनलोड करें।'
-                    : 'Download the complete Node.js deployment ZIP bundle (includes package.json, package-lock.json, .npmrc, app.cjs, source, and pre-built dist/ + dist-server/).'}
+                    ? 'साधारण Shared PHP public_html और GitHub Zero-Rebuild डिप्लॉयमेंट के लिए तैयार ZIP पैकेज (SQLite/JSON ऑटो-सेटअप के साथ)।'
+                    : 'Download ready-to-deploy ZIP bundles for Shared PHP public_html hosting (pre-built dist/ + auto-ready api/index.php SQLite backend) or full GitHub/Node.js repo.'}
                 </p>
               </div>
 
@@ -3503,8 +3503,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   type="button"
                   onClick={() =>
                     void downloadProtectedFile(
-                      '/api/admin/cpanel-package?mode=npm-full',
-                      'PrintFlow-cPanel-NodeJS-NPM.zip'
+                      '/api/admin/cpanel-package?mode=php-public',
+                      'PrintFlow-cPanel-public_html.zip'
                     )
                   }
                   className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors whitespace-nowrap cursor-pointer"
@@ -3512,8 +3512,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <Download className="w-4 h-4" />
                   <span>
                     {lang === 'hi'
-                      ? 'Full App + NPM ZIP (Node.js)'
-                      : 'Full App + NPM ZIP (Node.js)'}
+                      ? 'Shared PHP public_html ZIP'
+                      : 'Shared PHP public_html ZIP'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadProtectedFile(
+                      '/api/admin/cpanel-package?mode=npm-full',
+                      'PrintFlow-cPanel-Full.zip'
+                    )
+                  }
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {lang === 'hi'
+                      ? 'Full Git + Node.js ZIP'
+                      : 'Full Git + Node.js ZIP'}
                   </span>
                 </button>
               </div>
@@ -3522,24 +3539,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1.5 text-xs text-slate-600">
               <p className="font-semibold text-slate-900">
                 {lang === 'hi'
-                  ? 'VS Code → GitHub → cPanel (एक बार Build, बार-बार नहीं)'
-                  : 'VS Code → GitHub → cPanel Zero-Rebuild Workflow'}
+                  ? 'VS Code → GitHub → cPanel (एक बार Build, बिना install.php)'
+                  : 'VS Code → GitHub → cPanel Shared PHP Zero-Rebuild Workflow'}
               </p>
               <ol className="list-decimal list-inside space-y-1 leading-relaxed">
                 <li>
                   {lang === 'hi'
-                    ? 'VS Code में एक बार npm run build करके GitHub पर Push करें (dist/ और dist-server/ पहले से शामिल रहते हैं)।'
-                    : 'Run npm run build once in VS Code and push to GitHub (pre-built dist/ and dist-server/ are tracked automatically).'}
+                    ? 'VS Code में एक बार npm run build करके GitHub पर Push करें (dist/, api/index.php और root .htaccess पहले से शामिल रहते हैं)।'
+                    : 'Run npm run build once in VS Code and push to GitHub (dist/, api/index.php, and root .htaccess are tracked automatically).'}
                 </li>
                 <li>
                   {lang === 'hi'
-                    ? 'cPanel Node.js App में Startup File: app.cjs सेट करें और केवल पहली बार Run NPM Install चलाएं।'
-                    : 'In cPanel Setup Node.js App, set Startup File to app.cjs and run NPM Install once.'}
+                    ? 'cPanel Git Version Control से सीधे public_html या सबडोमेन फोल्डर में Pull करें — कोई install.php या cPanel npm build की जरूरत नहीं।'
+                    : 'Pull directly from GitHub into public_html or your subdomain folder in cPanel — no install.php page and no npm build on cPanel required.'}
                 </li>
                 <li>
                   {lang === 'hi'
-                    ? 'GitHub अपडेट के लिए bash scripts/cpanel-safe-pull.sh या cPanel Git Deploy चलाएं — यह .htaccess को auto-fix करता है (ताकि raw index.html न खुले) और data/, uploads व .env सुरक्षित रखकर बिना rebuild के ऐप restart करता है।'
-                    : 'For GitHub updates on cPanel, pull via cPanel Git or run bash scripts/cpanel-safe-pull.sh — it auto-repairs .htaccess (preventing raw index.html), preserves data/, uploads & .env, and restarts Passenger with zero rebuild.'}
+                    ? 'पहली रिक्वेस्ट पर api/index.php अपने आप data/printflow.sqlite (या store.json) और uploads/ बना देता है; भविष्य में स्क्रिप्ट/ऐप अपडेट करने पर आपका डेटा व लॉगिन सुरक्षित रहता है।'
+                    : 'On first visit, api/index.php auto-creates data/printflow.sqlite (or store.json) & uploads/. Future GitHub updates never wipe your data or admin login.'}
                 </li>
               </ol>
             </div>

@@ -2865,11 +2865,12 @@ File: ${filename}`;
     eocd.writeUInt16LE(0, 20);
     return Buffer.concat([...localParts, ...centralParts, eocd]);
   };
-  app.get("/api/admin/cpanel-package", requireAdmin, (_req, res) => {
+  app.get("/api/admin/cpanel-package", requireAdmin, (req, res) => {
+    const mode = String(req.query.mode || "npm-full");
     const distDir = path.resolve(ROOT_DIR, "dist");
     const distIndex = path.resolve(distDir, "index.html");
     const distServerEntry = path.resolve(ROOT_DIR, "dist-server", "server.mjs");
-    if (!fs.existsSync(distIndex) || !fs.existsSync(distServerEntry)) {
+    if (!fs.existsSync(distIndex) || mode !== "php-public" && !fs.existsSync(distServerEntry)) {
       try {
         execSync("npm run build", { cwd: ROOT_DIR, stdio: "pipe", timeout: 12e4 });
       } catch (err) {
@@ -2893,19 +2894,85 @@ File: ${filename}`;
       seen.add(normalized);
       entries.push({ name: normalized, data: fs.readFileSync(filePath) });
     };
-    const walkIntoZip = (dir, prefix = "") => {
+    const walkIntoZip = (dir, prefix = "", skipNames = []) => {
       if (!fs.existsSync(dir)) return;
       for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (item.name === "node_modules" || item.name === ".git" || item.name === "dev-dist" || item.name === "aistudio") continue;
+        if (item.name === "node_modules" || item.name === ".git" || item.name === "dev-dist" || item.name === "aistudio" || skipNames.includes(item.name)) {
+          continue;
+        }
         const fullPath = path.join(dir, item.name);
         const relPath = prefix ? `${prefix}/${item.name}` : item.name;
         if (item.isDirectory()) {
-          walkIntoZip(fullPath, relPath);
+          walkIntoZip(fullPath, relPath, skipNames);
         } else if (item.isFile()) {
           addEntry(relPath, fullPath);
         }
       }
     };
+    if (mode === "php-public") {
+      walkIntoZip(distDir, "", [".htaccess"]);
+      addEntry("api/index.php", path.resolve(ROOT_DIR, "api", "index.php"));
+      walkIntoZip(path.resolve(ROOT_DIR, "windows-client"), "windows-client");
+      walkIntoZip(path.resolve(ROOT_DIR, "android-client"), "android-client");
+      const phpPublicHtaccess = [
+        "DirectoryIndex index.html index.php",
+        "Options -Indexes",
+        "",
+        "<IfModule mod_mime.c>",
+        "  AddType text/javascript .js .mjs",
+        "  AddType text/css .css",
+        "  AddType application/manifest+json .webmanifest",
+        "  AddType image/svg+xml .svg",
+        "  AddType application/json .json",
+        "</IfModule>",
+        "",
+        "<IfModule mod_rewrite.c>",
+        "  RewriteEngine On",
+        "  RewriteCond %{HTTP:Authorization} .",
+        "  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]",
+        "  RewriteRule ^api/index\\.php$ - [L]",
+        "  RewriteRule ^(config|storage|data|windows-client|android-client)/ - [F,L]",
+        "  RewriteRule ^(\\.env|\\.npmrc|store\\.json|printflow\\.sqlite) - [F,L]",
+        "  RewriteRule ^api/?$ api/index.php?_route=/api/health [QSA,L,E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]",
+        "  RewriteRule ^api/(.*)$ api/index.php?_route=/api/$1 [QSA,L,E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]",
+        "  RewriteRule ^admin/(assets/.*|src/assets/.*|manifest\\.webmanifest|sw\\.js|registerSW\\.js|workbox-[^/]+\\.js|[^/]+\\.(?:png|svg|ico|webp|jpg))$ $1 [L]",
+        "  RewriteRule ^admin/?$ index.html [L]",
+        "  RewriteCond %{REQUEST_FILENAME} -f [OR]",
+        "  RewriteCond %{REQUEST_FILENAME} -d",
+        "  RewriteRule ^ - [L]",
+        "  RewriteRule \\.(js|mjs|css|map|png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|webmanifest)$ - [R=404,L]",
+        "  RewriteRule ^ index.html [L]",
+        "</IfModule>",
+        "",
+        "<IfModule mod_headers.c>",
+        '  <FilesMatch "^(index\\.html|sw\\.js)$">',
+        '    Header set Cache-Control "no-cache, no-store, must-revalidate"',
+        "  </FilesMatch>",
+        "</IfModule>",
+        ""
+      ].join("\n");
+      entries.push({ name: ".htaccess", data: Buffer.from(phpPublicHtaccess, "utf8") });
+      const phpReadme = [
+        "PrintFlow AutoPrint \u2014 Shared cPanel PHP + Pre-Built Bundle (Zero install.php)",
+        "============================================================================",
+        "",
+        "1. Extract this ZIP inside your public_html/ (or addon/subdomain) folder.",
+        '2. Make sure ".htaccess" and "api/index.php" are present (Show Hidden Files in File Manager).',
+        "3. Open your domain in the browser \u2014 NO install.php or npm run build is needed!",
+        "   On first load, api/index.php automatically initializes data/printflow.sqlite (or data/store.json),",
+        "   data/uploads/, security .htaccess protections, and redirects you to claim your Admin Passcode.",
+        "4. Updating later never touches your data/ folder, uploaded files, or Admin login.",
+        ""
+      ].join("\r\n");
+      entries.push({ name: "CPANEL-README.txt", data: Buffer.from(phpReadme, "utf8") });
+      const zipBuffer2 = buildZipArchive(entries);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader("Content-Length", String(zipBuffer2.length));
+      res.setHeader("Content-Disposition", 'attachment; filename="PrintFlow-cPanel-public_html.zip"');
+      res.send(zipBuffer2);
+      return;
+    }
     for (const rootFile of [
       "package.json",
       "package-lock.json",
@@ -2913,6 +2980,7 @@ File: ${filename}`;
       ".gitignore",
       ".gitattributes",
       ".cpanel.yml",
+      ".htaccess",
       "app.cjs",
       ".env.example",
       "index.html",
@@ -2923,27 +2991,7 @@ File: ${filename}`;
     ]) {
       addEntry(rootFile, path.resolve(ROOT_DIR, rootFile));
     }
-    const rootHtaccess = [
-      "# BEGIN PRINTFLOW NODEJS ROOT",
-      "Options -Indexes",
-      "<IfModule mod_dir.c>",
-      "  DirectoryIndex disabled",
-      "</IfModule>",
-      "<IfModule mod_rewrite.c>",
-      "  RewriteEngine On",
-      "  RewriteCond %{HTTP:Authorization} .",
-      "  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]",
-      "  RewriteCond %{REQUEST_URI} !/src/assets/",
-      "  RewriteRule ^(src|data|config|scripts|windows-client|android-client|node_modules)/ - [F,L]",
-      "  RewriteRule ^(\\.env|\\.npmrc|store\\.json|composer\\.json|package\\.json|package-lock\\.json|bun\\.lock|app\\.cjs|server\\.ts|tsconfig\\.json|vite\\.config\\.ts) - [F,L]",
-      "  RewriteCond %{THE_REQUEST} \\s/.*index\\.html[\\s?]",
-      "  RewriteCond %{REQUEST_URI} ^(.*/)index\\.html$",
-      "  RewriteRule ^index\\.html$ %1 [R=302,L]",
-      "</IfModule>",
-      "# END PRINTFLOW NODEJS ROOT",
-      ""
-    ].join("\n");
-    entries.push({ name: ".htaccess", data: Buffer.from(rootHtaccess, "utf8") });
+    walkIntoZip(path.resolve(ROOT_DIR, "api"), "api");
     walkIntoZip(path.resolve(ROOT_DIR, "src"), "src");
     walkIntoZip(path.resolve(ROOT_DIR, "public"), "public");
     walkIntoZip(path.resolve(ROOT_DIR, "scripts"), "scripts");
@@ -2957,21 +3005,19 @@ File: ${filename}`;
       "",
       "1. BUILD ONCE IN VS CODE:",
       '   Run "npm run build" in VS Code, then git add . && git commit && git push.',
-      "   Because dist/ and dist-server/ are tracked in Git, cPanel NEVER needs npm run build!",
+      "   Because dist/, dist-server/, api/index.php, and root .htaccess are tracked in Git,",
+      "   cPanel NEVER needs npm run build!",
       "",
-      '2. FIRST-TIME cPanel "Setup Node.js App":',
-      "   - Clone/pull from GitHub into your Node app root.",
-      '   - Click "Run NPM Install" once.',
-      "   - Set Application Startup File to: app.cjs",
-      "   - Set NODE_ENV=production in cPanel Env Vars and Start App.",
-      "   - IMPORTANT: Do NOT copy public/.htaccess to root .htaccess; root .htaccess uses",
-      '     "DirectoryIndex disabled" (managed by scripts/sync-cpanel-htaccess.sh) so',
-      "     Apache/LiteSpeed routes / and /admin to app.cjs instead of raw root index.html.",
+      "2. ON cPANEL SHARED PHP HOSTING (EASIEST \u2014 ZERO INSTALL.PHP, ZERO NODE.JS):",
+      "   - Clone/Pull from GitHub directly into public_html/ (or your subdomain folder).",
+      "   - Root .htaccess automatically serves dist/index.html and routes /api/* to api/index.php.",
+      "   - api/index.php auto-creates data/printflow.sqlite (and data/uploads/) on first visit.",
+      "   - Future GitHub pulls update dist/ & api/ without touching data/ or active sessions.",
       "",
-      "3. FUTURE UPDATES FROM GITHUB TO cPanel (ZERO ERRORS, ZERO REBUILD):",
-      '   - Pull in cPanel Git Version Control (or run "bash scripts/cpanel-safe-pull.sh").',
-      "   - .cpanel.yml preserves Passenger config, data/, .env & restarts Passenger.",
-      "   - Updating Windows/Android scripts or .env never requires npm run build.",
+      "3. OPTIONAL cPANEL NODE.JS (Setup Node.js App):",
+      "   - Only if you specifically want Node.js Passenger instead of PHP:",
+      '     Click "Run NPM Install" once, set Startup File: app.cjs,',
+      '     and run "bash scripts/sync-cpanel-htaccess.sh .htaccess" once.',
       ""
     ].join("\r\n");
     entries.push({ name: "CPANEL-README.txt", data: Buffer.from(readme, "utf8") });
@@ -2979,7 +3025,7 @@ File: ${filename}`;
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Type", "application/zip");
     res.setHeader("Content-Length", String(zipBuffer.length));
-    res.setHeader("Content-Disposition", 'attachment; filename="PrintFlow-cPanel-NodeJS-NPM.zip"');
+    res.setHeader("Content-Disposition", 'attachment; filename="PrintFlow-cPanel-Full.zip"');
     res.send(zipBuffer);
   });
   app.get("/api/admin/clients/windows", requireAdmin, (req, res) => {

@@ -2,5 +2,5 @@
 deployment:
   tasks:
     - /bin/mkdir -p data/uploads tmp
-    - /bin/bash -c 'if [ -f scripts/sync-cpanel-htaccess.sh ]; then /bin/bash scripts/sync-cpanel-htaccess.sh .htaccess; fi'
+    - /bin/chmod 755 api data data/uploads || true
     - /bin/touch tmp/restart.txt

@@ -77,8 +77,8 @@ export default function App() {
         if (!ct.includes('application/json')) {
           setConfigError(
             lang === 'hi'
-              ? 'बैकएंड API JSON नहीं लौटा रहा है। कृपया Node.js सर्वर (app.cjs) की स्थिति जांचें।'
-              : 'Backend API returned non-JSON response. Please check that the Node.js server is running.'
+              ? 'बैकएंड API JSON नहीं लौटा रहा है। कृपया PHP API (api/index.php + .htaccess) या Node.js सर्वर (app.cjs) की जांच करें।'
+              : 'Backend API returned non-JSON response. Please check your PHP API (api/index.php + .htaccess) or Node.js server (app.cjs).'
           );
           return;
         }
@@ -88,8 +88,8 @@ export default function App() {
       } else {
         setConfigError(
           lang === 'hi'
-            ? `सर्वर त्रुटि (${cfgRes.status}): कृपया बैकएंड Node.js सर्वर जांचें।`
-            : `Server unavailable (${cfgRes.status}). Please check your Node.js backend server.`
+            ? `सर्वर त्रुटि (${cfgRes.status}): कृपया PHP API (api/index.php) या Node.js सर्वर की स्थिति जांचें।`
+            : `Server unavailable (${cfgRes.status}). Please check your PHP API (api/index.php) or Node.js server.`
         );
       }
       if (qRes.ok) {
